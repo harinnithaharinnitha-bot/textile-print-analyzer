@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f2eb">
+  <title>Textile Print Analyzer</title>
+  <style>
+    :root {
+      --paper: #f5f2eb;
+      --surface: #fffefa;
+      --ink: #292a25;
+      --muted: #72736b;
+      --line: #dedbd1;
+      --accent: #49675c;
+      --accent-dark: #304b41;
+      --accent-pale: #e8eee8;
+      --gold: #b38a4c;
+      --danger: #a4473d;
+      --shadow: 0 18px 50px rgba(48, 47, 39, .07);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; color: var(--ink); background: var(--paper); line-height: 1.55; }
+    button, input, select { font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    button { cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+    .wrap { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(245, 242, 235, .94);
+      border-bottom: 1px solid rgba(222, 219, 209, .8);
+      backdrop-filter: blur(14px);
+    }
+    .nav { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: .79rem; letter-spacing: .13em; font-weight: 750; }
+    .brand-mark { width: 35px; height: 35px; display: grid; place-items: center; color: white; background: var(--accent); border-radius: 50%; }
+    .brand-mark svg { width: 19px; height: 19px; }
+    .nav-links { display: flex; align-items: center; gap: 28px; color: #55574f; font-size: .87rem; }
+    .nav-links a:hover { color: var(--accent-dark); }
+    .nav-cta { padding: 10px 16px; border: 1px solid var(--accent); border-radius: 5px; color: var(--accent-dark); font-size: .84rem; font-weight: 650; }
+
+    .hero { padding: 83px 0 72px; }
+    .hero-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, .75fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+    .hero-photo { overflow: hidden; width: 100%; aspect-ratio: 3 / 4; margin: 0; border-radius: 8px; background: #e8e5dc; box-shadow: var(--shadow); }
+    .hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 52% center; }
+    .eyebrow { color: var(--accent); font-size: .72rem; letter-spacing: .19em; font-weight: 750; text-transform: uppercase; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1, h2, .tech-title { font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
+    h1 { max-width: 760px; margin: 17px 0 20px; font-size: clamp(calc(2.7rem - 10pt), calc(6vw - 10pt), calc(5rem - 10pt)); line-height: 1.04; letter-spacing: -.045em; }
+    .hero-copy { max-width: 640px; margin-bottom: 30px; color: var(--muted); font-size: 1.05rem; }
+    .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+    .button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 11px 18px; border: 1px solid transparent; border-radius: 5px; font-weight: 650; transition: background .18s ease, transform .18s ease; }
+    .button:hover { transform: translateY(-1px); }
+    .button-primary { background: var(--accent); color: white; }
+    .button-primary:hover { background: var(--accent-dark); }
+    .button-secondary { border-color: var(--line); background: var(--surface); color: var(--ink); }
+    .button-quiet { color: var(--accent-dark); background: transparent; border-color: transparent; }
+    .button-danger { color: var(--danger); background: transparent; border-color: #e8c9c4; }
+    .button:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+    .button svg, .inline-icon { width: 18px; height: 18px; flex: 0 0 auto; }
+    .hero-note { display: flex; align-items: center; gap: 9px; margin-top: 28px; color: var(--muted); font-size: .83rem; }
+    .hero-note span { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+
+    .section { padding: 74px 0; }
+    .section-heading { max-width: 680px; margin-bottom: 34px; }
+    .section-heading h2 { margin: 10px 0 12px; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.12; letter-spacing: -.025em; }
+    .section-heading p { margin-bottom: 0; color: var(--muted); }
+    .analyzer-section { background: #eae8df; }
+    .analyzer-shell { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(340px, .95fr); gap: 24px; align-items: start; }
+    .panel { padding: 28px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); box-shadow: var(--shadow); }
+    .panel h3 { margin-bottom: 5px; font-size: 1.1rem; }
+    .panel-intro { color: var(--muted); font-size: .88rem; }
+    .upload-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0 16px; }
+    .option-card { min-height: 135px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 17px; border: 1px solid var(--line); border-radius: 7px; background: #fff; text-align: left; }
+    .option-card:hover { border-color: var(--accent); background: #fbfcf9; }
+    .option-icon { width: 34px; height: 34px; display: grid; place-items: center; color: var(--accent); background: var(--accent-pale); border-radius: 50%; }
+    .option-icon svg { width: 18px; height: 18px; }
+    .option-card strong { display: block; margin-top: 12px; font-size: .94rem; }
+    .option-card small { color: var(--muted); font-size: .78rem; }
+    .drop-zone { position: relative; min-height: 106px; display: grid; place-items: center; padding: 16px; border: 1px dashed #b9b8ac; border-radius: 7px; color: var(--muted); background: #faf9f5; text-align: center; transition: .18s ease; }
+    .drop-zone.is-dragging { border-color: var(--accent); background: var(--accent-pale); }
+    .drop-zone p { margin: 0; font-size: .84rem; }
+    .drop-zone strong { color: var(--accent-dark); }
+    .drop-zone small { display: block; margin-top: 5px; font-size: .74rem; }
+    .hidden-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .camera-area, .preview-area { margin-top: 16px; }
+    .media-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 4 / 3; display: grid; place-items: center; border-radius: 7px; background: #242722; }
+    .media-frame video, .media-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .camera-placeholder { max-width: 270px; padding: 20px; color: #e5e6df; text-align: center; font-size: .82rem; }
+    .camera-controls, .preview-controls { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
+    .camera-error { margin: 12px 0 0; color: var(--danger); font-size: .83rem; }
+    .file-meta { margin: 9px 0 0; color: var(--muted); font-size: .79rem; overflow-wrap: anywhere; }
+    .privacy-note { margin: 13px 0 0; color: var(--muted); font-size: .76rem; }
+    .privacy-note strong { color: var(--ink); }
+
+    .questionnaire { display: grid; gap: 14px; }
+    .question { min-width: 0; margin: 0; padding: 15px; border: 0; border-radius: 6px; background: #f5f3ed; }
+    .question legend { position: static; display: block; float: none; width: 100%; max-width: 100%; margin: 0 0 11px; padding: 0; color: var(--ink); font-weight: 650; font-size: .91rem; }
+    .choices { display: flex; flex-wrap: wrap; gap: 7px; }
+    .choice { position: relative; }
+    .choice input { position: absolute; opacity: 0; pointer-events: none; }
+    .choice span { min-height: 34px; display: inline-flex; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; color: #5e6057; background: white; font-size: .78rem; cursor: pointer; }
+    .choice input:checked + span { border-color: var(--accent); color: var(--accent-dark); background: var(--accent-pale); }
+    .choice input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .analyze-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 17px; }
+    .form-message { margin: 0; color: var(--danger); font-size: .82rem; }
+
+    .results-section { display: none; }
+    .results-section.is-visible { display: block; }
+    .results-layout { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 22px; }
+    .result-hero { padding: 25px; border-radius: 8px; color: white; background: var(--accent-dark); }
+    .result-hero .eyebrow { color: #c9d9cf; }
+    .result-hero h3 { margin: 8px 0 10px; font-family: Georgia, "Times New Roman", serif; font-size: 2rem; font-weight: 500; text-transform: uppercase; }
+    .result-hero p { margin: 0; color: #e0e9e2; font-size: .89rem; }
+    .result-photo { overflow: hidden; margin-top: 16px; aspect-ratio: 4 / 3; border-radius: 6px; background: #e5e2d9; }
+    .result-photo img { width: 100%; height: 100%; display: block; object-fit: contain; }
+    .result-card { padding: 25px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+    .result-card h3 { margin-bottom: 5px; }
+    .score-caption { margin: 0 0 21px; color: var(--muted); font-size: .8rem; }
+    .score-row { margin: 17px 0; }
+    .score-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; font-size: .86rem; }
+    .score-label strong { font-variant-numeric: tabular-nums; }
+    .score-track { height: 9px; overflow: hidden; border-radius: 99px; background: #eceae3; }
+    .score-fill { height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .45s ease; }
+    .score-row:nth-of-type(3) .score-fill { background: #bd9254; }
+    .score-row:nth-of-type(4) .score-fill { background: #8c9383; }
+    .result-details { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+    .detail-box { padding: 15px; border-radius: 6px; background: #f5f3ed; }
+    .detail-box h4 { margin: 0 0 8px; font-size: .84rem; }
+    .detail-box ul { margin: 0; padding-left: 17px; color: var(--muted); font-size: .79rem; }
+    .detail-box li + li { margin-top: 4px; }
+    .uncertainty { display: none; margin-top: 16px; padding: 12px 14px; border-left: 3px solid var(--gold); color: #62553f; background: #f7f0e2; font-size: .84rem; }
+    .uncertainty.is-visible { display: block; }
+    .result-summary { margin: 17px 0 0; color: var(--muted); font-size: .87rem; }
+    .report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .report-message { margin: 10px 0 0; color: var(--muted); font-size: .8rem; }
+
+    .technique-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .tech-card { padding: 23px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+    .tech-number { color: var(--gold); font-size: .72rem; letter-spacing: .12em; font-weight: 750; }
+    .tech-title { margin: 8px 0 10px; font-size: 1.55rem; }
+    .technique-image { display: block; width: 100%; aspect-ratio: 3 / 4; margin: 0 0 15px; border-radius: 5px; object-fit: cover; background: #e8e5dc; }
+    .tech-card p { margin-bottom: 12px; color: var(--muted); font-size: .86rem; }
+    .tech-card ul { margin: 0; padding-left: 18px; color: #56584f; font-size: .81rem; }
+    .tech-card li + li { margin-top: 5px; }
+    .about-section { padding-top: 0; }
+    .about-note { padding: 22px 24px; border-left: 3px solid var(--gold); background: #eeece4; color: #5d5e56; font-size: .87rem; }
+    footer { padding: 26px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
+    .footer-inner { display: flex; justify-content: space-between; gap: 18px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+    @media (max-width: 850px) {
+      .analyzer-shell, .results-layout { grid-template-columns: 1fr; }
+      .hero-layout { grid-template-columns: minmax(0, 1fr) minmax(245px, .8fr); gap: 28px; }
+      .nav-links { gap: 16px; }
+      .technique-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .wrap { width: min(100% - 28px, 1120px); }
+      .nav { min-height: 64px; flex-wrap: wrap; padding: 12px 0; }
+      .brand { font-size: .7rem; }
+      .brand-mark { width: 31px; height: 31px; }
+      .nav-links { width: 100%; justify-content: space-between; gap: 8px; order: 2; font-size: .76rem; }
+      .nav-cta { padding: 8px 10px; font-size: .75rem; }
+      .hero { padding: 58px 0 52px; }
+      .hero-layout { grid-template-columns: 1fr; }
+      .hero-photo { width: min(100%, 360px); margin: 26px auto 0; }
+      .hero-copy { font-size: .96rem; }
+      .section { padding: 54px 0; }
+      .panel { padding: 19px; }
+      .upload-options { gap: 8px; }
+      .option-card { min-height: 125px; padding: 13px; }
+      .result-details { grid-template-columns: 1fr; }
+      .footer-inner { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#home" aria-label="Textile Print Analyzer home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5.5 8 3l4 2.5L16 3l4 2.5v13L16 21l-4-2.5L8 21l-4-2.5v-13Z"/><path d="m8 3v15.5M16 3v15.5M4 9h16"/></svg>
+        </span>
+        <span>TEXTILE PRINT ANALYZER</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#home">Home</a>
+        <a href="#techniques">Techniques</a>
+        <a href="#analyze">Analyze</a>
+        <a href="#about">About</a>
+      </nav>
+      <a class="nav-cta" href="#analyze">Analyze a swatch</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="home">
+      <div class="wrap hero-layout">
+        <div class="hero-content">
+          <div class="eyebrow">Textile surface identification</div>
+          <h1>Read the surface.<br>Understand the print.</h1>
+          <p class="hero-copy">Combine a close-up swatch image with hands-on observations to compare flock, metallic and discharge printing characteristics.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#analyze">Start an analysis <span aria-hidden="true">→</span></a>
+            <a class="button button-secondary" href="#techniques">Explore techniques</a>
+          </div>
+          <div class="hero-note"><span></span> An evidence-based prototype; match scores are not validated probabilities.</div>
+        </div>
+        <figure class="hero-photo">
+          <img src="assets/screen-printing.jpg" alt="Screen printing process on a textile at a worktable">
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="techniques">
+      <div class="wrap">
+        <div class="section-heading">
+          <div class="eyebrow">Reference guide</div>
+          <h2>Three techniques. Distinct surface clues.</h2>
+          <p>Use these reference characteristics alongside direct examination of the fabric.</p>
+        </div>
+        <div class="technique-grid">
+          <article class="tech-card">
+            <div class="tech-number">01 / FIBRE SURFACE</div>
+            <h3 class="tech-title">Flock printing</h3>
+            <img class="technique-image" src="assets/flock-printing.jpeg" alt="Purple textile swatch with flock printing">
+            <p>Short fibres are applied to selected fabric areas using an adhesive.</p>
+            <ul><li>Soft, fuzzy or velvety feel</li><li>Visible short fibres and a textured surface</li><li>Clear tactile difference from unprinted fabric</li></ul>
+          </article>
+          <article class="tech-card">
+            <div class="tech-number">02 / REFLECTIVE FINISH</div>
+            <h3 class="tech-title">Metallic printing</h3>
+            <img class="technique-image" src="assets/metallic-printing.webp" alt="Textile swatch with metallic printing">
+            <p>Metallic printing materials create a reflective finish on the fabric.</p>
+            <ul><li>Shiny or lustrous appearance under light</li><li>May feel smooth, coated or slightly textured</li><li>Often resembles gold, silver or copper</li></ul>
+          </article>
+          <article class="tech-card">
+            <div class="tech-number">03 / INTEGRATED COLOUR</div>
+            <h3 class="tech-title">Discharge printing</h3>
+            <img class="technique-image" src="assets/discharge-printing.jpg" alt="Navy textile swatch with discharge printing">
+            <p>Colour is removed or modified in selected areas of previously dyed fabric.</p>
+            <ul><li>Printed area often feels like the surrounding fabric</li><li>Usually matte, without visible short fibres</li><li>Appearance is integrated into the fabric surface</li></ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section analyzer-section" id="analyze">
+      <div class="wrap">
+        <div class="section-heading">
+          <div class="eyebrow">Swatch assessment</div>
+          <h2>Bring your textile into focus.</h2>
+          <p>Capture a photo or choose one from your computer, then record what you can feel and see on the actual swatch.</p>
+        </div>
+        <div class="analyzer-shell">
+          <section class="panel" aria-labelledby="image-heading">
+            <h3 id="image-heading">1. Add a swatch image</h3>
+            <p class="panel-intro">Use a clear, evenly lit close-up with printed and unprinted fabric visible when possible.</p>
+            <div class="upload-options">
+              <button class="option-card" type="button" id="take-photo">
+                <span class="option-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7.5h3l1.5-2h7l1.5 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                </span>
+                <span><strong>Take Photo</strong><small>Use computer camera</small></span>
+              </button>
+              <button class="option-card" type="button" id="choose-image">
+                <span class="option-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 14v5h14v-5"/></svg>
+                </span>
+                <span><strong>Upload Image</strong><small>Choose from computer</small></span>
+              </button>
+            </div>
+            <input class="hidden-input" id="image-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+            <div class="drop-zone" id="drop-zone" tabindex="0" role="button" aria-label="Choose an image or drag and drop it here">
+              <p><strong>Drop an image here</strong> or browse your files<small>JPG, JPEG, PNG or WEBP</small></p>
+            </div>
+            <div class="camera-area" id="camera-area" hidden>
+              <div class="media-frame">
+                <div class="camera-placeholder" id="camera-placeholder">Allow camera access to see a live preview.</div>
+                <video id="camera-video" autoplay playsinline muted hidden></video>
+                <img id="captured-preview" alt="Captured textile swatch preview" hidden>
+                <canvas id="capture-canvas" class="sr-only"></canvas>
+              </div>
+              <p class="camera-error" id="camera-error" role="status" hidden></p>
+              <div class="camera-controls" id="live-controls" hidden>
+                <button class="button button-primary" type="button" id="capture-photo">Capture photo</button>
+                <button class="button button-secondary" type="button" id="close-camera">Close camera</button>
+              </div>
+              <div class="camera-controls" id="captured-controls" hidden>
+                <button class="button button-primary" type="button" id="accept-photo">Use this photo</button>
+                <button class="button button-secondary" type="button" id="retake-photo">Retake</button>
+              </div>
+            </div>
+            <div class="preview-area" id="preview-area" hidden>
+              <div class="media-frame"><img id="image-preview" alt="Selected textile swatch preview"></div>
+              <p class="file-meta" id="file-meta"></p>
+              <div class="preview-controls">
+                <button class="button button-secondary" type="button" id="replace-image">Replace image</button>
+                <button class="button button-danger" type="button" id="remove-image">Remove image</button>
+              </div>
+            </div>
+            <p class="privacy-note"><strong>Privacy:</strong> Image feature extraction runs in this page; the image is not uploaded to a remote service.</p>
+          </section>
+
+          <section class="panel" aria-labelledby="observations-heading">
+            <h3 id="observations-heading">2. Record physical observations</h3>
+            <p class="panel-intro">Examine the real swatch under neutral light. Choose “Unsure” when a property is unclear.</p>
+            <form id="observation-form">
+              <div class="questionnaire">
+                <fieldset class="question">
+                  <legend>How does the printed surface feel?</legend>
+                  <div class="choices">
+                    <label class="choice"><input type="radio" name="texture" value="fuzzy"><span>Soft or fuzzy</span></label>
+                    <label class="choice"><input type="radio" name="texture" value="smooth"><span>Smooth or coated</span></label>
+                    <label class="choice"><input type="radio" name="texture" value="same"><span>Like surrounding fabric</span></label>
+                    <label class="choice"><input type="radio" name="texture" value="unsure"><span>Unsure</span></label>
+                  </div>
+                </fieldset>
+                <fieldset class="question">
+                  <legend>How does the printed area appear under light?</legend>
+                  <div class="choices">
+                    <label class="choice"><input type="radio" name="shine" value="strong"><span>Shiny or reflective</span></label>
+                    <label class="choice"><input type="radio" name="shine" value="slight"><span>Slightly shiny</span></label>
+                    <label class="choice"><input type="radio" name="shine" value="matte"><span>Mostly matte</span></label>
+                    <label class="choice"><input type="radio" name="shine" value="unsure"><span>Unsure</span></label>
+                  </div>
+                </fieldset>
+                <fieldset class="question">
+                  <legend>Are short fibres visible on the printed surface?</legend>
+                  <div class="choices">
+                    <label class="choice"><input type="radio" name="fibres" value="yes"><span>Yes</span></label>
+                    <label class="choice"><input type="radio" name="fibres" value="no"><span>No</span></label>
+                    <label class="choice"><input type="radio" name="fibres" value="unsure"><span>Unsure</span></label>
+                  </div>
+                </fieldset>
+                <fieldset class="question">
+                  <legend>Can you feel a surface coating?</legend>
+                  <div class="choices">
+                    <label class="choice"><input type="radio" name="coating" value="yes"><span>Yes</span></label>
+                    <label class="choice"><input type="radio" name="coating" value="no"><span>No</span></label>
+                    <label class="choice"><input type="radio" name="coating" value="unsure"><span>Unsure</span></label>
+                  </div>
+                </fieldset>
+                <fieldset class="question">
+                  <legend>How does the printed area differ from unprinted fabric?</legend>
+                  <div class="choices">
+                    <label class="choice"><input type="radio" name="difference" value="soft"><span>Softer or more textured</span></label>
+                    <label class="choice"><input type="radio" name="difference" value="coated"><span>Smoother or coated</span></label>
+                    <label class="choice"><input type="radio" name="difference" value="similar"><span>Feels much the same</span></label>
+                    <label class="choice"><input type="radio" name="difference" value="unsure"><span>Unsure</span></label>
+                  </div>
+                </fieldset>
+              </div>
+              <div class="analyze-row">
+                <button class="button button-primary" id="analyze-button" type="submit">Analyze swatch</button>
+                <p class="form-message" id="form-message" role="status"></p>
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="section results-section" id="results" aria-live="polite">
+      <div class="wrap">
+        <div class="section-heading">
+          <div class="eyebrow">Analysis report</div>
+          <h2>Your swatch assessment.</h2>
+        </div>
+        <div class="results-layout">
+          <div>
+            <div class="result-hero">
+              <div class="eyebrow">Strongest system match</div>
+              <h3 id="winner-name">—</h3>
+              <p id="winner-description"></p>
+            </div>
+            <div class="result-photo"><img id="result-image" alt="Analyzed textile swatch"></div>
+          </div>
+          <div class="result-card">
+            <h3>Technique comparison</h3>
+            <p class="score-caption">System Match Score (%) · comparative scores, not statistically validated probabilities.</p>
+            <div id="score-list"></div>
+            <div class="uncertainty" id="uncertainty-note"></div>
+            <p class="result-summary" id="result-summary"></p>
+            <div class="result-details">
+              <div class="detail-box"><h4>Physical observations</h4><ul id="physical-findings"></ul></div>
+              <div class="detail-box"><h4>Image analysis cues</h4><ul id="image-findings"></ul></div>
+            </div>
+            <div class="report-actions">
+              <button class="button button-primary" type="button" id="download-report">Download PDF report</button>
+              <button class="button button-secondary" type="button" id="new-analysis">Analyze another swatch</button>
+            </div>
+            <p class="report-message" id="report-message" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section about-section" id="about">
+      <div class="wrap">
+        <div class="section-heading">
+          <div class="eyebrow">About this tool</div>
+          <h2>A transparent prototype for textile examination.</h2>
+        </div>
+        <div class="about-note">This standalone prototype uses browser-based visual feature measurements and a rule-based comparison. A photograph cannot reliably establish every tactile property; treat image cues as supporting evidence, and use the physical observations as the primary reference when image quality is limited.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner"><span>TEXTILE PRINT ANALYZER</span><span>Prototype assessment · Verify results through physical examination</span></div>
+  </footer>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const byId = (id) => document.getElementById(id);
+      const input = byId("image-input");
+      const previewArea = byId("preview-area");
+      const preview = byId("image-preview");
+      const cameraArea = byId("camera-area");
+      const video = byId("camera-video");
+      const capturedPreview = byId("captured-preview");
+      const captureCanvas = byId("capture-canvas");
+      const cameraError = byId("camera-error");
+      const placeholder = byId("camera-placeholder");
+      const liveControls = byId("live-controls");
+      const capturedControls = byId("captured-controls");
+      const dropZone = byId("drop-zone");
+      const techniques = ["Flock Printing", "Metallic Printing", "Discharge Printing"];
+      let selectedBlob = null;
+      let selectedName = "";
+      let previewUrl = "";
+      let cameraStream = null;
+      let capturedBlob = null;
+      let capturedUrl = "";
+
+      function stopCamera() {
+        if (cameraStream) {
+          cameraStream.getTracks().forEach((track) => track.stop());
+          cameraStream = null;
+        }
+        video.srcObject = null;
+      }
+
+      function clearCaptured() {
+        if (capturedUrl) URL.revokeObjectURL(capturedUrl);
+        capturedUrl = "";
+        capturedBlob = null;
+      }
+
+      function showCameraError(message) {
+        cameraError.textContent = message;
+        cameraError.hidden = !message;
+      }
+
+      function releasePreview() {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = "";
+      }
+
+      function closeCameraView() {
+        stopCamera();
+        clearCaptured();
+        cameraArea.hidden = true;
+        liveControls.hidden = true;
+        capturedControls.hidden = true;
+        capturedPreview.hidden = true;
+        capturedPreview.removeAttribute("src");
+        showCameraError("");
+      }
+
+      async function startCamera() {
+        closeCameraView();
+        cameraArea.hidden = false;
+        placeholder.hidden = false;
+        video.hidden = true;
+        capturedPreview.hidden = true;
+        placeholder.textContent = "Requesting camera permission…";
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error("Camera access is not available in this browser. Use Upload Image instead.");
+          }
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: { facingMode: "environment" }
+          });
+          video.srcObject = cameraStream;
+          video.hidden = false;
+          placeholder.hidden = true;
+          liveControls.hidden = false;
+          await video.play();
+        } catch (error) {
+          stopCamera();
+          liveControls.hidden = true;
+          placeholder.hidden = false;
+          placeholder.textContent = "Camera preview is unavailable.";
+          if (error && (error.name === "NotAllowedError" || error.name === "PermissionDeniedError")) {
+            showCameraError("Camera permission was denied. Allow camera access in your browser settings, or upload an image instead.");
+          } else if (error && error.name === "NotFoundError") {
+            showCameraError("No camera was found. Connect a camera or upload an image instead.");
+          } else {
+            showCameraError((error && error.message) || "Could not start the camera. You can upload an image instead.");
+          }
+        }
+      }
+
+      function convertImageToJpeg(blob) {
+        return new Promise((resolve, reject) => {
+          const sourceUrl = URL.createObjectURL(blob);
+          const image = new Image();
+          image.onload = () => {
+            try {
+              const maxSide = 2200;
+              const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+              const canvas = document.createElement("canvas");
+              canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+              canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+              const context = canvas.getContext("2d", { willReadFrequently: true });
+              if (!context) throw new Error("This browser could not prepare the image for analysis.");
+              context.fillStyle = "#ffffff";
+              context.fillRect(0, 0, canvas.width, canvas.height);
+              context.drawImage(image, 0, 0, canvas.width, canvas.height);
+              canvas.toBlob((jpeg) => {
+                URL.revokeObjectURL(sourceUrl);
+                if (!jpeg) reject(new Error("Could not convert this image. Try another file."));
+                else resolve(jpeg);
+              }, "image/jpeg", 0.92);
+            } catch (error) {
+              URL.revokeObjectURL(sourceUrl);
+              reject(error);
+            }
+          };
+          image.onerror = () => {
+            URL.revokeObjectURL(sourceUrl);
+            reject(new Error("This image could not be opened. Try a JPG, PNG or WEBP image."));
+          };
+          image.src = sourceUrl;
+        });
+      }
+
+      async function setSelectedImage(blob, name) {
+        try {
+          const normalized = await convertImageToJpeg(blob);
+          closeCameraView();
+          releasePreview();
+          selectedBlob = normalized;
+          selectedName = name || "swatch-photo.jpg";
+          previewUrl = URL.createObjectURL(normalized);
+          preview.src = previewUrl;
+          byId("file-meta").textContent = `${selectedName} · prepared as JPEG · ${Math.max(1, Math.round(normalized.size / 1024))} KB`;
+          previewArea.hidden = false;
+          byId("form-message").textContent = "";
+        } catch (error) {
+          byId("form-message").textContent = error.message || "Image processing failed.";
+        }
+      }
+
+      function acceptedFile(file) {
+        if (!file) return false;
+        const validMime = ["image/jpeg", "image/png", "image/webp"].includes(file.type.toLowerCase());
+        const validExtension = /\.(jpe?g|png|webp)$/i.test(file.name);
+        if (!validMime && !validExtension) {
+          byId("form-message").textContent = "Choose a JPG, JPEG, PNG or WEBP image.";
+          return false;
+        }
+        return true;
+      }
+
+      byId("take-photo").addEventListener("click", startCamera);
+      byId("choose-image").addEventListener("click", () => input.click());
+      dropZone.addEventListener("click", () => input.click());
+      dropZone.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          input.click();
+        }
+      });
+      input.addEventListener("change", () => {
+        const file = input.files && input.files[0];
+        if (acceptedFile(file)) setSelectedImage(file, file.name);
+        input.value = "";
+      });
+      ["dragenter", "dragover"].forEach((eventName) => dropZone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropZone.classList.add("is-dragging");
+      }));
+      ["dragleave", "drop"].forEach((eventName) => dropZone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropZone.classList.remove("is-dragging");
+      }));
+      dropZone.addEventListener("drop", (event) => {
+        const file = event.dataTransfer && event.dataTransfer.files[0];
+        if (acceptedFile(file)) setSelectedImage(file, file.name);
+      });
+      byId("capture-photo").addEventListener("click", () => {
+        if (!video.videoWidth || !video.videoHeight) {
+          showCameraError("The live preview is not ready yet. Wait a moment and try again.");
+          return;
+        }
+        captureCanvas.width = video.videoWidth;
+        captureCanvas.height = video.videoHeight;
+        const context = captureCanvas.getContext("2d");
+        context.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
+        captureCanvas.toBlob((blob) => {
+          if (!blob) {
+            showCameraError("Could not capture the image. Please try again.");
+            return;
+          }
+          clearCaptured();
+          capturedBlob = blob;
+          capturedUrl = URL.createObjectURL(blob);
+          capturedPreview.src = capturedUrl;
+          capturedPreview.hidden = false;
+          video.hidden = true;
+          placeholder.hidden = true;
+          liveControls.hidden = true;
+          capturedControls.hidden = false;
+          showCameraError("");
+        }, "image/jpeg", 0.92);
+      });
+      byId("accept-photo").addEventListener("click", () => {
+        if (capturedBlob) {
+          stopCamera();
+          setSelectedImage(capturedBlob, "webcam-capture.jpg");
+        }
+        else closeCameraView();
+      });
+      byId("retake-photo").addEventListener("click", () => {
+        stopCamera();
+        clearCaptured();
+        startCamera();
+      });
+      byId("close-camera").addEventListener("click", closeCameraView);
+      byId("replace-image").addEventListener("click", () => input.click());
+      byId("remove-image").addEventListener("click", () => {
+        selectedBlob = null;
+        selectedName = "";
+        releasePreview();
+        preview.removeAttribute("src");
+        previewArea.hidden = true;
+        byId("form-message").textContent = "";
+      });
+      window.addEventListener("pagehide", stopCamera);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && !cameraArea.hidden) closeCameraView();
+      });
+
+      function extractImageFeatures(blob) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(blob);
+          const image = new Image();
+          image.onload = () => {
+            try {
+              const canvas = document.createElement("canvas");
+              const maxSide = 320;
+              const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+              canvas.width = Math.max(32, Math.round(image.naturalWidth * scale));
+              canvas.height = Math.max(32, Math.round(image.naturalHeight * scale));
+              const context = canvas.getContext("2d", { willReadFrequently: true });
+              if (!context) throw new Error("The browser could not inspect the selected image.");
+              context.drawImage(image, 0, 0, canvas.width, canvas.height);
+              const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+              let lumaTotal = 0;
+              let satTotal = 0;
+              let brightCount = 0;
+              let localDiff = 0;
+              let comparisons = 0;
+              const luma = new Float32Array(canvas.width * canvas.height);
+              const step = Math.max(1, Math.floor(Math.min(canvas.width, canvas.height) / 180));
+              for (let y = 0; y < canvas.height; y += 1) {
+                for (let x = 0; x < canvas.width; x += 1) {
+                  const i = (y * canvas.width + x) * 4;
+                  const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+                  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+                  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b);
+                  const index = y * canvas.width + x;
+                  luma[index] = lum;
+                  lumaTotal += lum;
+                  satTotal += max === 0 ? 0 : (max - min) / max;
+                  if (lum > 0.84) brightCount += 1;
+                  if (x >= step) {
+                    localDiff += Math.abs(lum - luma[index - step]);
+                    comparisons += 1;
+                  }
+                  if (y >= step) {
+                    localDiff += Math.abs(lum - luma[index - step * canvas.width]);
+                    comparisons += 1;
+                  }
+                }
+              }
+              const count = canvas.width * canvas.height;
+              let centerLum = 0, borderLum = 0, centerCount = 0, borderCount = 0;
+              let centerSat = 0, borderSat = 0;
+              const marginX = canvas.width * 0.25, marginY = canvas.height * 0.25;
+              for (let y = 0; y < canvas.height; y += 1) {
+                for (let x = 0; x < canvas.width; x += 1) {
+                  const i = (y * canvas.width + x) * 4;
+                  const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+                  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+                  const sat = max === 0 ? 0 : (max - min) / max;
+                  const lum = luma[y * canvas.width + x];
+                  if (x > marginX && x < canvas.width - marginX && y > marginY && y < canvas.height - marginY) {
+                    centerLum += lum; centerSat += sat; centerCount += 1;
+                  } else {
+                    borderLum += lum; borderSat += sat; borderCount += 1;
+                  }
+                }
+              }
+              const texture = comparisons ? (localDiff / comparisons) : 0;
+              const centerMean = centerCount ? centerLum / centerCount : 0;
+              const borderMean = borderCount ? borderLum / borderCount : 0;
+              const centerSatMean = centerCount ? centerSat / centerCount : 0;
+              const borderSatMean = borderCount ? borderSat / borderCount : 0;
+              resolve({
+                brightness: lumaTotal / count,
+                saturation: satTotal / count,
+                highlights: brightCount / count,
+                texture,
+                centerDifference: Math.min(1, Math.abs(centerMean - borderMean) + Math.abs(centerSatMean - borderSatMean) * 0.35)
+              });
+              URL.revokeObjectURL(url);
+            } catch (error) {
+              URL.revokeObjectURL(url);
+              reject(error);
+            }
+          };
+          image.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error("Could not read the selected image for analysis."));
+          };
+          image.src = url;
+        });
+      }
+
+      function getAnswers() {
+        const answers = {};
+        ["texture", "shine", "fibres", "coating", "difference"].forEach((name) => {
+          const checked = document.querySelector(`input[name="${name}"]:checked`);
+          if (checked && checked.value !== "unsure") answers[name] = checked.value;
+        });
+        return answers;
+      }
+
+      function scorePhysical(answers) {
+        const scores = { flock: 1, metallic: 1, discharge: 1 };
+        const apply = (key, values) => {
+          if (answers[key] && values[answers[key]]) {
+            Object.entries(values[answers[key]]).forEach(([technique, points]) => { scores[technique] += points; });
+          }
+        };
+        apply("texture", {
+          fuzzy: { flock: 3 },
+          smooth: { metallic: 1.5 },
+          same: { discharge: 2 }
+        });
+        apply("shine", {
+          strong: { metallic: 3 },
+          slight: { metallic: 1 },
+          matte: { discharge: 1, flock: 0.5 }
+        });
+        apply("fibres", { yes: { flock: 3 }, no: { flock: -0.5 } });
+        apply("coating", { yes: { metallic: 1.5 }, no: { discharge: 0.5 } });
+        apply("difference", {
+          soft: { flock: 2 },
+          coated: { metallic: 2 },
+          similar: { discharge: 2 }
+        });
+        Object.keys(scores).forEach((key) => { scores[key] = Math.max(0.25, scores[key]); });
+        return scores;
+      }
+
+      function scoreImage(features) {
+        const metallicCue = Math.max(0, Math.min(1, (features.highlights - 0.025) * 5 + features.brightness * 0.12));
+        const fibreTextureCue = Math.max(0, Math.min(1, features.texture * 4.3));
+        const surfaceCue = Math.max(0, Math.min(1, features.centerDifference * 2.4));
+        return {
+          flock: 1 + fibreTextureCue * 1.6 + surfaceCue * 0.35,
+          metallic: 1 + metallicCue * 2.2 + features.saturation * 0.25,
+          discharge: 1
+        };
+      }
+
+      function normalize(scores) {
+        const keys = Object.keys(scores);
+        const sum = keys.reduce((total, key) => total + scores[key], 0);
+        const exact = keys.map((key) => (scores[key] / sum) * 100);
+        const rounded = exact.map(Math.floor);
+        let remainder = 100 - rounded.reduce((total, value) => total + value, 0);
+        exact.map((value, index) => ({ index, fraction: value - rounded[index] }))
+          .sort((a, b) => b.fraction - a.fraction)
+          .slice(0, remainder)
+          .forEach(({ index }) => { rounded[index] += 1; });
+        return Object.fromEntries(keys.map((key, index) => [key, rounded[index]]));
+      }
+
+      function selectedAnswerLabels() {
+        const labels = [];
+        document.querySelectorAll("#observation-form input:checked").forEach((element) => {
+          if (element.value !== "unsure") labels.push(element.closest("fieldset").querySelector("legend").textContent + " " + element.nextElementSibling.textContent.trim());
+        });
+        return labels;
+      }
+
+      function describeImage(features) {
+        const cues = [];
+        if (features.highlights > 0.055) cues.push("A relatively high number of bright image areas was detected; this can be consistent with reflective materials, but lighting and fabric color can affect it.");
+        if (features.texture > 0.13) cues.push("The image contains noticeable fine luminance variation; this is a texture cue and cannot confirm fibres by itself.");
+        if (features.centerDifference > 0.12) cues.push("The central image area differs visibly in color or brightness from its border; this can indicate a printed/unprinted contrast if both areas are in frame.");
+        if (!cues.length) cues.push("No strong visual cue stood out in the sampled image; a closer, evenly lit image may help.");
+        return cues;
+      }
+
+      function populateList(list, items) {
+        list.replaceChildren();
+        items.forEach((text) => {
+          const item = document.createElement("li");
+          item.textContent = text;
+          list.appendChild(item);
+        });
+      }
+
+      function renderResults(scores, answers, features, imageMatchWeight) {
+        const percentages = normalize(scores);
+        const winnerKey = Object.keys(percentages).sort((a, b) => percentages[b] - percentages[a])[0];
+        const winnerIndex = { flock: 0, metallic: 1, discharge: 2 }[winnerKey];
+        const winner = techniques[winnerIndex];
+        const ambiguous = percentages[winnerKey] < 43 || (percentages[winnerKey] - Math.max(...Object.entries(percentages).filter(([key]) => key !== winnerKey).map(([, value]) => value))) < 8;
+        const answersCount = Object.keys(answers).length;
+        const imageWeak = features.texture < 0.025 && features.centerDifference < 0.025 && features.highlights < 0.035;
+        const insufficient = (answersCount < 2 && imageWeak) || ambiguous;
+        byId("winner-name").textContent = insufficient ? "Inconclusive" : winner;
+        byId("winner-description").textContent = insufficient
+          ? "The available evidence does not clearly distinguish one printing technique."
+          : `${winner} has the strongest combined match from the physical observations and visual image cues.`;
+
+        byId("score-list").replaceChildren();
+        techniques.forEach((name, index) => {
+          const key = ["flock", "metallic", "discharge"][index];
+          const row = document.createElement("div");
+          row.className = "score-row";
+          const label = document.createElement("div");
+          label.className = "score-label";
+          label.innerHTML = `<span>${name}</span><strong>${percentages[key]}%</strong>`;
+          const track = document.createElement("div");
+          track.className = "score-track";
+          const fill = document.createElement("div");
+          fill.className = "score-fill";
+          fill.style.width = `${percentages[key]}%`;
+          track.appendChild(fill);
+          row.append(label, track);
+          byId("score-list").appendChild(row);
+        });
+
+        const uncertainty = byId("uncertainty-note");
+        uncertainty.textContent = "Identification is inconclusive. Consider adding more physical observations or taking a clearer close-up image with both printed and unprinted areas visible.";
+        uncertainty.classList.toggle("is-visible", insufficient);
+
+        const labels = selectedAnswerLabels();
+        populateList(byId("physical-findings"), labels.length ? labels : ["No certain physical observations were selected."]);
+        populateList(byId("image-findings"), describeImage(features));
+        const weightPercent = Math.round(imageMatchWeight * 100);
+        byId("result-summary").textContent = `Combined comparison uses approximately ${weightPercent}% image evidence and ${100 - weightPercent}% physical observations. Image-derived cues are heuristic measurements, not a trained classifier.`;
+        byId("result-image").src = previewUrl;
+
+        byId("results").classList.add("is-visible");
+        byId("results").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      byId("observation-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const message = byId("form-message");
+        if (!selectedBlob) {
+          message.textContent = "Add a swatch image before starting the analysis.";
+          return;
+        }
+        message.textContent = "Analyzing image and observations…";
+        byId("analyze-button").disabled = true;
+        try {
+          const [features] = await Promise.all([extractImageFeatures(selectedBlob)]);
+          const answers = getAnswers();
+          const physicalScores = scorePhysical(answers);
+          const imageScores = scoreImage(features);
+          const imageQuality = Math.min(1, Math.max(0.15, features.texture * 2 + features.centerDifference * 1.4 + features.highlights * 1.2));
+          const imageWeight = 0.4 * imageQuality;
+          const physicalWeight = answersCountWeight(answers);
+          const totalWeight = imageWeight + physicalWeight;
+          const combined = {};
+          ["flock", "metallic", "discharge"].forEach((key) => {
+            const imageNorm = normalize(imageScores);
+            const physicalNorm = normalize(physicalScores);
+            combined[key] = (imageNorm[key] * imageWeight + physicalNorm[key] * physicalWeight) / totalWeight;
+          });
+          renderResults(combined, answers, features, imageWeight / totalWeight);
+          message.textContent = "";
+        } catch (error) {
+          message.textContent = error.message || "Analysis failed. Please try another image.";
+        } finally {
+          byId("analyze-button").disabled = false;
+        }
+      });
+
+      function answersCountWeight(answers) {
+        const count = Object.keys(answers).length;
+        return 0.6 * Math.min(1, count / 3);
+      }
+
+      async function createPdfReport() {
+        if (!selectedBlob || !preview.naturalWidth || !preview.naturalHeight) {
+          throw new Error("Run an analysis with a swatch image before downloading the report.");
+        }
+
+        const encoder = new TextEncoder();
+        const toBytes = (text) => encoder.encode(text);
+        const joinBytes = (...parts) => {
+          const output = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
+          let offset = 0;
+          parts.forEach((part) => {
+            output.set(part, offset);
+            offset += part.length;
+          });
+          return output;
+        };
+        const safePdfText = (value) => String(value || "")
+          .normalize("NFKD")
+          .replace(/[^\x20-\x7E]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        const escapePdfText = (value) => safePdfText(value).replace(/[\\()]/g, "\\$&");
+        const wrapPdfText = (value, limit, maxLines) => {
+          const words = safePdfText(value).split(" ").filter(Boolean);
+          const lines = [];
+          let line = "";
+          words.forEach((word) => {
+            const candidate = line ? `${line} ${word}` : word;
+            if (candidate.length > limit && line) {
+              lines.push(line);
+              line = word;
+            } else {
+              line = candidate;
+            }
+          });
+          if (line) lines.push(line);
+          if (!lines.length) lines.push("-");
+          if (lines.length > maxLines) {
+            lines.length = maxLines;
+            lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, Math.max(0, limit - 3))}...`;
+          }
+          return lines;
+        };
+
+        const pageWidth = 612;
+        const pageHeight = 792;
+        let content = "";
+        const text = (x, y, value, size = 9, font = "F1", color = "0.19 0.20 0.18") => {
+          content += `${color} rg BT /${font} ${size} Tf ${x} ${y} Td (${escapePdfText(value)}) Tj ET\n`;
+        };
+        const wrappedText = (x, y, value, limit, maxLines, size = 8.5, leading = 11, color = "0.35 0.36 0.33") => {
+          const lines = wrapPdfText(value, limit, maxLines);
+          lines.forEach((line, index) => text(x, y - index * leading, line, size, "F1", color));
+          return y - lines.length * leading;
+        };
+        const line = (x1, y1, x2, y2, color = "0.84 0.83 0.79") => {
+          content += `${color} RG 0.7 w ${x1} ${y1} m ${x2} ${y2} l S\n`;
+        };
+        const rect = (x, y, width, height, color) => {
+          content += `${color} rg ${x} ${y} ${width} ${height} re f\n`;
+        };
+
+        text(42, 752, "TEXTILE PRINT ANALYZER", 19, "F2", "0.19 0.20 0.18");
+        text(42, 735, "SWATCH IDENTIFICATION REPORT", 8.5, "F2", "0.29 0.40 0.36");
+        text(440, 752, new Date().toLocaleDateString(), 8, "F1", "0.40 0.41 0.38");
+        line(42, 721, 570, 721);
+
+        text(42, 699, "STRONGEST SYSTEM MATCH", 8, "F2", "0.29 0.40 0.36");
+        text(42, 676, byId("winner-name").textContent, 17, "F2");
+        wrappedText(42, 657, byId("winner-description").textContent, 48, 3, 9.2, 12);
+
+        text(390, 699, "SWATCH IMAGE", 8, "F2", "0.29 0.40 0.36");
+        const maxImageWidth = 168;
+        const maxImageHeight = 145;
+        const imageScale = Math.min(maxImageWidth / preview.naturalWidth, maxImageHeight / preview.naturalHeight);
+        const imageWidth = preview.naturalWidth * imageScale;
+        const imageHeight = preview.naturalHeight * imageScale;
+        const imageX = 390 + (maxImageWidth - imageWidth) / 2;
+        const imageY = 535 + (maxImageHeight - imageHeight) / 2;
+        rect(390, 535, maxImageWidth, maxImageHeight, "0.95 0.94 0.91");
+        content += `q ${imageWidth.toFixed(2)} 0 0 ${imageHeight.toFixed(2)} ${imageX.toFixed(2)} ${imageY.toFixed(2)} cm /Swatch Do Q\n`;
+
+        text(42, 610, "SYSTEM MATCH SCORES (%)", 9.5, "F2");
+        const scoreColors = ["0.29 0.40 0.36", "0.74 0.57 0.33", "0.55 0.58 0.51"];
+        const scoreRows = Array.from(byId("score-list").querySelectorAll(".score-row"));
+        scoreRows.forEach((row, index) => {
+          const name = row.querySelector(".score-label span").textContent;
+          const score = Number.parseInt(row.querySelector(".score-label strong").textContent, 10) || 0;
+          const y = 585 - index * 30;
+          text(42, y, name, 8.5, "F1");
+          text(322, y, `${score}%`, 8.5, "F2");
+          rect(42, y - 10, 290, 6, "0.92 0.91 0.88");
+          rect(42, y - 10, 290 * Math.max(0, Math.min(100, score)) / 100, 6, scoreColors[index] || scoreColors[0]);
+        });
+
+        line(42, 485, 570, 485);
+        text(42, 466, "SUPPORTING EVIDENCE", 9.5, "F2");
+        text(42, 446, "PHYSICAL OBSERVATIONS", 8, "F2", "0.29 0.40 0.36");
+        text(318, 446, "IMAGE ANALYSIS CUES", 8, "F2", "0.29 0.40 0.36");
+
+        const drawList = (element, x, startY, limit) => {
+          const entries = Array.from(element.querySelectorAll("li")).map((item) => item.textContent);
+          let y = startY;
+          entries.slice(0, 5).forEach((entry) => {
+            const lines = wrapPdfText(`- ${entry}`, limit, 2);
+            lines.forEach((entryLine) => {
+              text(x, y, entryLine, 7.5, "F1", "0.35 0.36 0.33");
+              y -= 10;
+            });
+            y -= 3;
+          });
+          return y;
+        };
+        const physicalEnd = drawList(byId("physical-findings"), 42, 428, 43);
+        const imageEnd = drawList(byId("image-findings"), 318, 428, 43);
+        const evidenceEnd = Math.min(physicalEnd, imageEnd);
+
+        const uncertainty = byId("uncertainty-note").classList.contains("is-visible")
+          ? byId("uncertainty-note").textContent
+          : "";
+        const summaryY = Math.max(300, evidenceEnd - 8);
+        line(42, summaryY + 13, 570, summaryY + 13);
+        text(42, summaryY, uncertainty ? "UNCERTAINTY" : "SUMMARY", 8, "F2", "0.29 0.40 0.36");
+        const summaryText = uncertainty || byId("result-summary").textContent;
+        wrappedText(42, summaryY - 16, summaryText, 92, 3, 8, 11);
+
+        line(42, 48, 570, 48);
+        text(42, 32, "System match scores are comparative prototype results, not validated probabilities.", 7.5, "F1", "0.42 0.43 0.40");
+
+        const imageBytes = new Uint8Array(await selectedBlob.arrayBuffer());
+        const streamObject = (id, dictionary, bytes) => joinBytes(
+          toBytes(`${id} 0 obj\n<< ${dictionary} /Length ${bytes.length} >>\nstream\n`),
+          bytes,
+          toBytes("\nendstream\nendobj\n")
+        );
+        const objects = [];
+        objects[1] = toBytes("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+        objects[2] = toBytes("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+        objects[3] = toBytes("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> /XObject << /Swatch 6 0 R >> >> /Contents 7 0 R >>\nendobj\n");
+        objects[4] = toBytes("4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
+        objects[5] = toBytes("5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n");
+        objects[6] = streamObject(6, `/Type /XObject /Subtype /Image /Width ${preview.naturalWidth} /Height ${preview.naturalHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`, imageBytes);
+        objects[7] = streamObject(7, "", toBytes(content));
+
+        const chunks = [toBytes("%PDF-1.4\n")];
+        const offsets = [0];
+        let byteOffset = chunks[0].length;
+        for (let id = 1; id < objects.length; id += 1) {
+          offsets[id] = byteOffset;
+          chunks.push(objects[id]);
+          byteOffset += objects[id].length;
+        }
+        const xrefOffset = byteOffset;
+        let xref = `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+        for (let id = 1; id < objects.length; id += 1) {
+          xref += `${String(offsets[id]).padStart(10, "0")} 00000 n \n`;
+        }
+        chunks.push(toBytes(`${xref}trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`));
+        return new Blob(chunks, { type: "application/pdf" });
+      }
+
+      byId("download-report").addEventListener("click", async () => {
+        const button = byId("download-report");
+        const status = byId("report-message");
+        button.disabled = true;
+        status.textContent = "Preparing your one-page PDF report...";
+        try {
+          const pdf = await createPdfReport();
+          const url = URL.createObjectURL(pdf);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "textile-print-analyzer-report.pdf";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+          status.textContent = "Your PDF report has been downloaded.";
+        } catch (error) {
+          status.textContent = `PDF download failed: ${error.message || "Please try again."}`;
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      byId("new-analysis").addEventListener("click", () => {
+        byId("results").classList.remove("is-visible");
+        byId("observation-form").reset();
+        byId("remove-image").click();
+        byId("analyze").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    })();
+  </script>
+</body>
+</html>
